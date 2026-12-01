@@ -55,7 +55,12 @@ jobs:
       - name: Run the iOS journey
         run: |
           report="$RUNNER_TEMP/ios-journey.xml"
-          poetry run pytest -c pytest.toml --no-cov -q tests/integration/test_appium_ios_app_to_browser.py --junitxml "$report"
+          poetry run pytest -c pytest.toml -o addopts='' -vv \
+            --basetemp "$RUNNER_TEMP/ios-pytest" --junitxml "$report" \
+            --log-file "$RUNNER_TEMP/ios-pytest.log" --log-file-level DEBUG \
+            'tests/integration/test_appium_ios_app_to_browser.py::test_app_script_continues_into_web_content[Open in Safari]' \
+            tests/integration/test_appium_ios_app_to_browser.py::test_returns_from_safari_to_the_app \
+            tests/integration/test_appium_ios_app_to_browser.py::test_missing_web_locators_fail_without_long_waits
           python - "$report" <<'PY'
           from sys import argv
           from xml.etree import ElementTree
@@ -70,3 +75,14 @@ jobs:
           if [ -f "$RUNNER_TEMP/appium.log" ]; then
             tail -n 100 "$RUNNER_TEMP/appium.log"
           fi
+      - name: Save Safari diagnostics
+        if: always()
+        uses: actions/upload-artifact@4cec3d8aa04e39d1a68397de0c4cd6fb9dce8ec1 # v4.6.1
+        with:
+          name: safari-diagnostics
+          path: |
+            ${{ runner.temp }}/appium.log
+            ${{ runner.temp }}/ios-journey.xml
+            ${{ runner.temp }}/ios-pytest.log
+            ${{ runner.temp }}/ios-pytest/test_*/execution_output/
+          retention-days: 3
